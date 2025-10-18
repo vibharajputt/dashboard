@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Dashboard - Shri Sanjay Parmanand Dani</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-bg: #1A202C; 
+            --secondary-bg: #2D3748; 
+            --card-bg: #4A5568; 
+            --text-color: #E2E8F0; 
+            --accent-color-1: #63B3ED; 
+            --accent-color-2: #F6AD55; 
+            --accent-color-3: #9F7AEA; 
+            --border-color: #4A5568;
+            --sidebar-width: 60px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-color);
+            line-height: 1.6;
+            overflow-x: hidden;
+            transition: background-color 0.5s;
+        }
+        
+        #root-container {
+             background-color: var(--primary-bg); 
+             min-height: 100vh;
+             transition: background-color 0.5s;
+        }
+
+
+        .dashboard-container { display: flex; min-height: 100vh; }
+        
+        /* --- Sidebar Styling --- */
+        .sidebar { width: var(--sidebar-width); background-color: var(--secondary-bg); padding: 10px 0; display: flex; flex-direction: column; align-items: center; box-shadow: 2px 0 5px rgba(0,0,0,0.2); flex-shrink: 0; z-index: 10; }
+        
+        /* Sidebar Header - Adjusted for Centering */
+        .sidebar-header {
+            margin-bottom: 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center; /* Ensures content is horizontally centered */
+            padding-top: 10px; /* Added padding to bring it down slightly for visual centering */
+        }
+        
+        /* Logo Circle - Made fully round and centered */
+        .sidebar-logo { 
+            width: 30px; 
+            height: 30px; 
+            border-radius: 50%; /* Made fully round */
+            background-color: var(--accent-color-1); 
+            margin-bottom: 5px; 
+            font-size: 14px; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            color: var(--primary-bg); 
+            font-weight: bold; 
+        }
+
+        .sidebar-nav ul { list-style: none; width: 100%; }
+        .sidebar-nav li { margin-bottom: 10px; width: 100%; position: relative;}
+        .sidebar-nav a, .sidebar-footer a { display: flex; justify-content: center; align-items: center; padding: 10px; color: var(--text-color); text-decoration: none; font-size: 0.9em; transition: background-color 0.2s; border-radius: 5px; cursor: pointer; }
+        .sidebar-nav a:hover { background-color: #5A6A80; }
+        .sidebar-nav a.active { background-color: var(--accent-color-1); }
+        .sidebar-nav .icon { width: 20px; height: 20px; text-align: center; line-height: 20px; }
+        .sidebar-footer { margin-top: auto; width: 100%; padding-bottom: 10px; }
+        .notification-count { display: inline-block; background-color: #E53E3E; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.7em; margin-left: 5px; }
+
+
+        /* --- Main Content and Header --- */
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; padding: 0 20px 20px 20px; min-width: 0; }
+        .header-bar { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
+        .header-left h1 { font-size: 1.5em; color: var(--text-color); }
+        .header-right { position: relative; }
+        .admin-icon { display: flex; align-items: center; background-color: var(--card-bg); padding: 8px 12px; border-radius: 20px; font-size: 0.9em; cursor: pointer; transition: background-color 0.2s; }
+        .admin-icon:hover { background-color: #5A6A80; }
+        .header-right .admin-icon .avatar { width: 24px; height: 24px; border-radius: 50%; margin-right: 8px; background-color: var(--accent-color-2); text-align: center; line-height: 24px; font-weight: bold; color: var(--primary-bg); }
+        .admin-menu { position: absolute; top: 100%; right: 0; background-color: var(--secondary-bg); border: 1px solid var(--border-color); border-radius: 8px; width: 300px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 20; padding: 15px; display: none; transform-origin: top right; animation: fadeIn 0.15s ease-out; }
+        .admin-menu.show { display: block; }
+        .profile-info { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); }
+        .profile-info h3 { font-size: 1.1em; margin-bottom: 5px; color: var(--accent-color-1); }
+        .profile-info p { font-size: 0.85em; margin: 2px 0; color: var(--text-color); }
+        .admin-menu-list { list-style: none; }
+        .admin-menu-list li a { display: block; padding: 8px 0; color: var(--text-color); text-decoration: none; font-size: 0.9em; transition: color 0.1s; }
+        .admin-menu-list li a:hover { color: var(--accent-color-2); }
+
+
+        /* --- Controls & Dynamic Content Area --- */
+        .dashboard-controls { display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .control-group { display: flex; align-items: center; gap: 10px; }
+        
+        /* Graph Content (Only visible on Home page) */
+        .dashboard-body {
+            display: none; 
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); 
+            gap: 20px; flex-grow: 1; 
+        }
+        .dashboard-body.show-graphs { display: grid; }
+        .card { background-color: var(--card-bg); border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 15px; display: flex; flex-direction: column; min-height: 400px; }
+        
+        /* Simple Page Content (Visible on other pages) */
+        .page-content {
+            flex-grow: 1;
+            padding: 20px;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            display: none;
+            flex-direction: column;
+        }
+        .page-content.show-page { display: flex; }
+        
+        .page-content h2 { color: var(--accent-color-1); margin-bottom: 15px; }
+        .page-content ul { list-style: none; padding: 0; }
+        .page-content ul li { 
+            padding: 10px 15px; 
+            margin-bottom: 8px;
+            background-color: #3f4b5e; 
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 1.1em;
+        }
+        .page-content ul li:hover { background-color: #5A6A80; }
+        .page-content .option-label { font-weight: bold; }
+        .page-content .sub-text { display: block; font-size: 0.8em; color: #ccc; margin-top: 2px; }
+
+
+        /* --- Responsive styles (Unchanged) --- */
+        @media (max-width: 992px) { .dashboard-body { grid-template-columns: 1fr; } }
+        @media (max-width: 768px) { .admin-menu { right: 15px; } }
+
+    </style>
+</head>
+<body>
+
+    <div id="root-container">
+        <div class="dashboard-container">
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <span class="sidebar-logo">S</span>
+                    <span>Dashboard</span>
+                </div>
+                <nav class="sidebar-nav">
+                    <ul>
+                        <li id="home-item"><a href="#" class="nav-link active" data-content="home"><span class="icon">🏠</span></a></li>
+                        
+                        <li id="folder-item">
+                            <a href="#" class="nav-link" data-content="folder"><span class="icon">📁</span></a>
+                        </li>
+
+                        <li id="settings-item">
+                            <a href="#" class="nav-link" data-content="settings"><span class="icon">⚙️</span></a>
+                        </li>
+                        
+                        <li id="notification-item">
+                            <a href="#" class="nav-link" data-content="notification"><span class="icon">🔔</span><span class="notification-count" id="notification-number">4</span></a>
+                        </li>
+
+                        <li><a href="#" class="nav-link" data-content="package"><span class="icon">📦</span></a></li>
+                        <li><a href="#" class="nav-link" data-content="profile"><span class="icon">👤</span></a></li>
+                    </ul>
+                </nav>
+                <div class="sidebar-footer">
+                     <a href="#"><span class="icon">🔒</span></a>
+                </div>
+            </aside>
+
+            <main class="main-content">
+                <header class="header-bar">
+                    <div class="header-left">
+                        <h1>Dashboard</h1>
+                    </div>
+                    <div class="header-right">
+                        <span class="admin-icon" id="admin-button">
+                            <span class="avatar">S</span> Admin
+                        </span>
+                        <div class="admin-menu" id="admin-menu-dropdown">
+                            <div class="profile-info">
+                                <h3 id="profile-name">Shri Sanjay Parmanand Dani</h3>
+                                <p>sanjay.dani@example.com</p>
+                                <p>+91 98765 43210</p>
+                            </div>
+                            <ul class="admin-menu-list">
+                                <li><a href="#">View Profile</a></li>
+                                <li><a href="#">Change Password</a></li>
+                                <li><a href="#">System Logs</a></li>
+                                <li><a href="#">API Keys</a></li>
+                                <li><a href="#" style="color: var(--accent-color-2);">Sign Out</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="dashboard-controls" id="dashboard-controls">
+                    <div class="control-group">
+                        <label id="consumer-label">SHRI SANJAY PARMANAND DANI</label>
+                        <select id="select-consumer">
+                            <option value="EZD4508896">EZD4508896</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>11KV TOWN-3</label>
+                        <select id="select-town">
+                            <option value="Balaghat">Balaghat</option>
+                        </select>
+                    </div>
+                    
+                    <div class="control-group control-right">
+                        <span>Group:</span>
+                        <select id="select-group">
+                            <option value="L1">L1</option>
+                            <option value="L2">L2</option>
+                            <option value="L3">L3</option>
+                            <option value="L4">L4</option>
+                            <option value="L5">L5</option>
+                        </select>
+                        <select id="select-month">
+                            <option value="8">Month 8</option>
+                            <option value="9">Month 9</option>
+                            <option value="10">Month 10</option>
+                        </select>
+                        <select id="select-year">
+                            <option value="2023">2023</option>
+                            <option value="2024">2024</option>
+                            <option value="2025">2025</option>
+                        </select>
+                        <button>&lt;</button>
+                        <button>&gt;</button>
+                        <span>LV2.2</span>
+                        <span>3</span>
+                    </div>
+                </div>
+
+                <div id="dashboard-content">
+                    
+                    <div class="dashboard-body" id="graph-content">
+                        <div class="card graph-card">
+                            <div class="card-header">
+                                <h2 id="daily-load-title">Daily Load (KWh) - Home</h2>
+                                <button class="card-menu">...</button>
+                            </div>
+                            <div class="card-content">
+                                <canvas id="dailyLoadChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="card graph-card">
+                            <div class="card-header">
+                                <h2 id="blockwise-load-title">Blockwise Load - Home</h2>
+                                <button class="card-menu">...</button>
+                            </div>
+                            <div class="card-content">
+                                <canvas id="blockwiseLoadChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="page-content" id="non-graph-content">
+                        <h2 id="page-title"></h2>
+                        <div id="page-details"></div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div> <script>
+        // --- Global Chart Variables ---
+        let dailyLoadChart;
+        let blockwiseLoadChart;
+        const rootContainer = document.getElementById('root-container');
+        const graphContent = document.getElementById('graph-content');
+        const nonGraphContent = document.getElementById('non-graph-content');
+        const controlsBar = document.getElementById('dashboard-controls');
+        const navLinks = document.querySelectorAll('.nav-link');
+
+
+        // --- Helper Functions ---
+        const randomLoad = (min, max, length) => Array.from({length: length}, (_, i) => parseFloat((Math.random() * (max - min) + min).toFixed(1)));
+        const days = Array.from({length: 31}, (_, i) => (i + 1).toString().padStart(2, '0'));
+        const getRandomColor = () => '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+
+        function generateLineDatasets(numLines, baseMin = 1, baseMax = 10, dataLength = 30) {
+            const datasets = [];
+            for (let i = 0; i < numLines; i++) {
+                const data = Array.from({length: dataLength}, () => parseFloat((Math.random() * (baseMax - baseMin) + baseMin).toFixed(2)));
+                datasets.push({
+                    label: `Line ${i + 1}`,
+                    data: data,
+                    borderColor: getRandomColor(),
+                    backgroundColor: 'transparent',
+                    borderWidth: 1, 
+                    tension: 0.5, 
+                    pointRadius: 0
+                });
+            }
+            return datasets;
+        }
+
+        // --- Core Chart and Content Update Logic ---
+        function updateContent(contentArea = 'home', secondaryContext = '') {
+            
+            // 1. Hide/Show Graphs and Controls
+            if (contentArea === 'home') {
+                graphContent.classList.add('show-graphs');
+                nonGraphContent.classList.remove('show-page');
+                controlsBar.style.display = 'flex'; // Show controls
+            } else {
+                graphContent.classList.remove('show-graphs');
+                nonGraphContent.classList.add('show-page');
+                controlsBar.style.display = 'none'; // Hide controls
+                
+                // Update non-graph content
+                renderPageContent(contentArea, secondaryContext);
+                return; 
+            }
+            
+            // --- Logic below runs ONLY FOR HOME PAGE (to update graphs) ---
+            const group = document.getElementById('select-group').value;
+            const titleSuffix = secondaryContext ? ` - Home (${secondaryContext})` : ` - Home`;
+
+            document.getElementById('daily-load-title').textContent = `Daily Load (KWh)${titleSuffix}`;
+            document.getElementById('blockwise-load-title').textContent = `Blockwise Load${titleSuffix}`;
+            
+            const newBarData = [
+                { label: 'T1 Load', data: randomLoad(5, 15, 31), backgroundColor: 'rgba(99, 179, 237, 0.8)', borderWidth: 1 }, 
+                { label: 'T2 Load', data: randomLoad(8, 22, 31), backgroundColor: 'rgba(246, 173, 85, 0.8)', borderWidth: 1 },
+                { label: 'T3 Load', data: randomLoad(2, 8, 31), backgroundColor: 'rgba(159, 122, 234, 0.8)', borderWidth: 1 }
+            ];
+
+            let numLines = 5; 
+            if (group === 'L1' || group === 'L2') { numLines = 7; } 
+            else if (group === 'L5') { numLines = 3; } 
+
+            dailyLoadChart.data.datasets = newBarData;
+            dailyLoadChart.options.scales.y.stacked = true;
+            dailyLoadChart.options.scales.x.stacked = true;
+
+            // Cleaned Line Graph Data
+            blockwiseLoadChart.data.labels = Array.from({length: 30}, (_, i) => i + 1); 
+            blockwiseLoadChart.data.datasets = generateLineDatasets(numLines, 1, 10, 30); 
+
+            dailyLoadChart.update();
+            blockwiseLoadChart.update();
+        }
+        
+        // --- Non-Graph Content Renderer ---
+        function renderPageContent(contentArea, secondaryContext) {
+            const pageTitle = document.getElementById('page-title');
+            const pageDetails = document.getElementById('page-details');
+            let html = '';
+            
+            pageTitle.textContent = contentArea.charAt(0).toUpperCase() + contentArea.slice(1);
+            
+            if (contentArea === 'folder') {
+                html = `
+                    <p class="sub-text">Select a folder to view documents. (Current: ${secondaryContext ? secondaryContext.toUpperCase() : 'MAIN'})</p>
+                    <ul>
+                        <li data-action="folder" data-context="projects">
+                            <span class="option-label">📁 Projects</span>
+                            <span class="sub-text">Current active working files.</span>
+                        </li>
+                        <li data-action="folder" data-context="reports">
+                            <span class="option-label">📋 Reports</span>
+                            <span class="sub-text">Generated data and analytics reports.</span>
+                        </li>
+                        <li data-action="folder" data-context="archives">
+                            <span class="option-label">📦 Archives</span>
+                            <span class="sub-text">Old historical data and backups.</span>
+                        </li>
+                        <li data-action="folder" data-context="invoices">
+                            <span class="option-label">🧾 Invoices</span>
+                            <span class="sub-text">Financial records and billing documents.</span>
+                        </li>
+                    </ul>
+                `;
+            } else if (contentArea === 'settings') {
+                const currentThemeColor = rootContainer.style.backgroundColor || document.documentElement.style.getPropertyValue('--primary-bg');
+                html = `
+                    <p class="sub-text">Change Background Color settings.</p>
+                    <ul>
+                        <li data-action="set-bg" data-color="#1A202C">
+                            <span class="option-label">🎨 Dark Theme (Default)</span>
+                            <span class="sub-text">Current Color: ${currentThemeColor}</span>
+                        </li>
+                        <li data-action="set-bg" data-color="#3A3A3A">
+                            <span class="option-label">🎨 Deep Gray Theme</span>
+                        </li>
+                        <li data-action="set-bg" data-color="#001F3F">
+                            <span class="option-label">🎨 Navy Blue Theme</span>
+                        </li>
+                        <li>
+                            <span class="option-label">🔒 Account Security Options</span>
+                            <span class="sub-text">Update your account security details.</span>
+                        </li>
+                    </ul>
+                `;
+            } else if (contentArea === 'notification') {
+                const count = document.getElementById('notification-number').textContent;
+                html = `
+                    <p class="sub-text">You have <strong><span id="page-notification-count">${count}</span> unread alerts</strong>.</p>
+                    <ul>
+                        <li id="mark-all-read-option" data-action="clear-notif">
+                            <span class="option-label">✅ Mark All Notifications Read</span>
+                            <span class="sub-text">Click to clear all active alerts from the system.</span>
+                        </li>
+                        <li>
+                            <span class="option-label">🔔 [CRITICAL] Server Load High - 2 hours ago</span>
+                        </li>
+                        <li>
+                            <span class="option-label">🔔 [INFO] New data package received</span>
+                        </li>
+                        <li>
+                            <span class="option-label">🔔 [WARNING] Group L5 performance dropped</span>
+                        </li>
+                    </ul>
+                `;
+            } else if (contentArea === 'package') {
+                html = `
+                    <p class="sub-text">System Updates and Package Management.</p>
+                    <ul>
+                        <li><span class="option-label">⬇️ Download Latest Data Package (V2.3)</span></li>
+                        <li><span class="option-label">📖 View Package History</span></li>
+                    </ul>
+                `;
+            } else if (contentArea === 'profile') {
+                html = `
+                    <p class="sub-text">User Profile Information</p>
+                    <ul>
+                        <li><span class="option-label">Name: Shri Sanjay Parmanand Dani</span></li>
+                        <li><span class="option-label">Email: sanjay.dani@example.com</span></li>
+                        <li><span class="option-label">Phone: +91 98765 43210</span></li>
+                        <li><span class="option-label">Account Status: Active</span></li>
+                    </ul>
+                `;
+            }
+            
+            pageDetails.innerHTML = html;
+            
+            // Re-attach specific action handlers after content is rendered
+            attachPageActionHandlers();
+        }
+
+        function initializeCharts() {
+            // Setup Daily Load Chart
+            const dailyLoadCtx = document.getElementById('dailyLoadChart').getContext('2d');
+            dailyLoadChart = new Chart(dailyLoadCtx, { type: 'bar', data: { labels: days, datasets: [] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, stacked: true, ticks: { color: 'var(--text-color)' }, grid: { color: 'rgba(255, 255, 255, 0.1)' } }, x: { stacked: true, ticks: { color: 'var(--text-color)' }, grid: { display: false } } }, plugins: { legend: { labels: { color: 'var(--text-color)' } } } } });
+
+            // Setup Blockwise Load Chart
+            const blockwiseLoadCtx = document.getElementById('blockwiseLoadChart').getContext('2d');
+            blockwiseLoadChart = new Chart(blockwiseLoadCtx, { type: 'line', data: { labels: Array.from({length: 30}, (_, i) => i + 1), datasets: [] }, options: { responsive: true, maintainAspectRatio: false, elements: { point: { radius: 0, hoverRadius: 6, hitRadius: 10 }, line: { tension: 0.5 } }, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Load (KWh)', color: 'var(--text-color)' }, ticks: { color: 'var(--text-color)', stepSize: 2 }, grid: { color: 'rgba(255, 255, 255, 0.1)' } }, x: { ticks: { color: 'var(--text-color)', maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 15 }, grid: { color: 'rgba(255, 255, 255, 0.1)' } } } } });
+        }
+        
+        // --- Handlers for newly rendered page options ---
+        function attachPageActionHandlers() {
+            // Background Color Change
+            document.querySelectorAll('[data-action="set-bg"]').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const newColor = this.getAttribute('data-color');
+                    document.documentElement.style.setProperty('--primary-bg', newColor);
+                    rootContainer.style.backgroundColor = newColor; 
+                    
+                    updateContent('settings');
+                });
+            });
+
+            // Folder Change (Renders page content again with new context)
+             document.querySelectorAll('[data-action="folder"]').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    updateContent('folder', this.getAttribute('data-context'));
+                });
+            });
+            
+            // Mark All Read
+            const markReadOption = document.getElementById('mark-all-read-option');
+            if (markReadOption) {
+                 markReadOption.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const notifNumber = document.getElementById('notification-number');
+                    const pageNotifCount = document.getElementById('page-notification-count');
+                    
+                    if (parseInt(notifNumber.textContent) > 0) {
+                        notifNumber.textContent = '0';
+                        pageNotifCount.textContent = '0';
+                        alert("All notifications marked as read!");
+                        updateContent('notification');
+                    }
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeCharts();
+            updateContent('home'); 
+
+            // 1. Filter Dropdowns Listener 
+            const filterControls = document.querySelectorAll('#select-group, #select-month, #select-year');
+            filterControls.forEach(control => {
+                control.addEventListener('change', () => {
+                    if (document.querySelector('.nav-link.active').getAttribute('data-content') === 'home') {
+                        updateContent('home');
+                    }
+                });
+            });
+
+            // 2. Sidebar Navigation Listener (Main Icons)
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    const contentArea = this.getAttribute('data-content');
+                    
+                    // Update Active State
+                    navLinks.forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // Update Content
+                    updateContent(contentArea);
+                });
+            });
+
+            // 3. Admin Menu Listener
+            document.getElementById('admin-button').addEventListener('click', () => {
+                document.getElementById('admin-menu-dropdown').classList.toggle('show');
+            });
+            
+            // 4. General click handler to close admin menu when clicking elsewhere
+            document.addEventListener('click', (event) => {
+                const adminMenu = document.getElementById('admin-menu-dropdown');
+                const adminButton = document.getElementById('admin-button');
+
+                if (!adminButton.contains(event.target) && !adminMenu.contains(event.target)) {
+                     adminMenu.classList.remove('show');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
